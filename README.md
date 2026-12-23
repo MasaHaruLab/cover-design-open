@@ -1,81 +1,42 @@
-# Oh My Cover Design
+# 封面构图与提示词 · Cover Design
 
-把文章扔给 agent，它读完内容、问你几个问题，然后输出一段可以直接跑图的封面提示词。标题自动帮你想，构图逻辑全内置好了。
+一篇文章先选构图，再写画面。比如做一张夏日书单封面，可以先定人物站哪边、书堆放在哪、标题留多大，再把这些选择交给绘图工具。
 
-支持 Claude Code、Codex，以及任何支持自定义 skill 的 AI agent。
+主流程在 SKILL.md，列了十种构图和对应模板。基于 [feitangyuan/oh-my-cover-design](https://github.com/feitangyuan/oh-my-cover-design)，这个版本另带小红书脚本。原作与脚本标注 MIT。
 
----
-
-## 效果
-
-<table>
-  <tr>
-    <td><img src="assets/examples/01-双面特工.png" width="180"/></td>
-    <td><img src="assets/examples/02-再见了Figma.png" width="180"/></td>
-    <td><img src="assets/examples/03-角色一致.png" width="180"/></td>
-    <td><img src="assets/examples/04-动画自由.png" width="180"/></td>
-  </tr>
-  <tr>
-    <td><img src="assets/examples/05-Claude鞭子.png" width="180"/></td>
-    <td><img src="assets/examples/06-MYTHOS.png" width="180"/></td>
-    <td><img src="assets/examples/07-前端设计.png" width="180"/></td>
-    <td><img src="assets/examples/08-养虾必备.png" width="180"/></td>
-  </tr>
-</table>
-
----
-
-## 怎么用
-
-把文章内容发给 agent，skill 自动触发，然后一个问题一个问题地问你：
-
-选哪种构图风格、有没有人脸参考图、人物表情、有没有产品截图要放进去、背景色调、字体……
-
-问完，输出提示词，拿去跑图。不需要懂设计，不需要自己写提示词。
-
----
-
-## 10 种构图风格
-
-| 风格 | 适合什么 |
-|------|---------|
-| 深色渐变风 | 人物居中，大字压在后面，冲击力最强 |
-| 纯色扁平风 | 干净清爽，人物 + 道具 + 纯色背景 |
-| 产品主视觉风 | 有 UI 截图或产品图时首选，截图占主体 |
-| 对比卡片风 | 前后对比、好坏对比类内容专用 |
-| 极简留白风 | 大留白，标题是唯一焦点，克制感强 |
-| 海报拼贴风 | 素材多的时候用，多层叠加，纵深感强 |
-| 人物侧置留白风 | 人物偏一侧，另一边全给标题，大气 |
-| 背影构图风 | 人物背对镜头，适合励志、启发类内容 |
-| 局部出镜风 | 只露手或半张脸，产品是绝对主角 |
-| 正面对视风 | 直视镜头，眼神接触，情绪直接 |
-
----
-
-## 安装
+**离线试小红书脚本**。下载 main 分支 ZIP 并解压，在含 SKILL.md 的目录运行。需要 Node.js 24、npm 和 Bash。安装依赖需要联网。下面把网络请求换成本机模拟，检查主题进入提示词，以及脚本能否解出返回的数据。
 
 ```bash
-git clone https://github.com/feitangyuan/oh-my-cover-design.git \
-  ~/.claude/skills/cover-design-open
+cd xiaohongshu
+npm ci --ignore-scripts --no-audit --no-fund
+node --import tsx --input-type=module <<'JS'
+import https from 'node:https'
+import { syncBuiltinESMExports } from 'node:module'
+import { EventEmitter } from 'node:events'
+import { strict as assert } from 'node:assert'
+https.request = (url, options, done) => {
+  const req = new EventEmitter()
+  req.write = body => assert.ok(body.includes('夏日书单'))
+  req.end = () => {
+    const res = new EventEmitter()
+    res.statusCode = 200
+    done(res)
+    const content = '![image](data:image/png;base64,b2s=)'
+    res.emit('data', JSON.stringify({choices:[{message:{content}}]}))
+    res.emit('end')
+  }
+  return req
+}
+syncBuiltinESMExports()
+const {generate} = await import('./scripts/handler.ts')
+const result = await generate({topic:'夏日书单',apiKey:'offline'})
+assert.equal(result.toString(), 'ok')
+console.log('OK')
+JS
 ```
 
-只想要 SKILL.md：
+末行应是 OK。模拟返回是两个测试字节，不会生成图片。真正的脚本在 `xiaohongshu/scripts/handler.ts`，包里的 npm start 少写了一层 scripts 目录。实际出图需配置 CANGHE_API_KEY，调用外部接口，会发送主题和所用参考素材，可能收费。本例没调用该接口。
 
-```bash
-mkdir -p ~/.claude/skills/cover-design-open
-curl -o ~/.claude/skills/cover-design-open/SKILL.md \
-  https://raw.githubusercontent.com/feitangyuan/oh-my-cover-design/main/SKILL.md
-```
+## English
 
----
-
-## 关于参考图
-
-- **图1**：你自己的人脸照，skill 会在提示词里保持五官一致性
-- **图2 起**：想放进封面的任何素材——产品图、UI 截图、品牌资产都行
-
----
-
-## License
-
-MIT
+Choose a composition and build an image prompt with the ten templates in SKILL.md. This adaptation of feitangyuan/oh-my-cover-design adds a Xiaohongshu script. Download the main branch ZIP and run the block above in the extracted folder with Node.js 24, npm and Bash. Installation requires internet access. The test mocks HTTPS and prints OK after verifying the prompt and decoding two test bytes. It produces no image. The entry point is xiaohongshu/scripts/handler.ts. Live generation requires CANGHE_API_KEY and may send content to a paid service. It was not tested. MIT.
